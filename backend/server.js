@@ -8,7 +8,7 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
 
-// Serve the HTML files that now live inside backend/ (same folder as server.js)
+// Serve the HTML files that live inside backend/ (same folder as server.js)
 app.use(express.static(__dirname));
 
 const CONFIG = {
@@ -117,7 +117,7 @@ app.get("/api/health", (req, res) => {
   res.json({ ok: true });
 });
 
-// debug route: list files to confirm where HTML files live
+// debug route: list files
 app.get("/api/debug-files", (req, res) => {
   const fs = require("fs");
   try {
@@ -127,6 +127,32 @@ app.get("/api/debug-files", (req, res) => {
     });
   } catch (e) {
     res.status(500).json({ error: String(e) });
+  }
+});
+
+// debug route: see what the backend sees from Telegram
+app.get("/api/debug-telegram", async (req, res) => {
+  try {
+    const r = await axios.get(
+      `https://api.telegram.org/bot${CONFIG.TELEGRAM_TOKEN}/getUpdates`,
+      { params: { timeout: 1 }, timeout: 5000 }
+    );
+    const updates = r.data.result || [];
+    res.json({
+      lastUpdateId,
+      chatIdConfigured: CONFIG.TELEGRAM_CHAT_ID,
+      tokenConfigured: CONFIG.TELEGRAM_TOKEN !== "YOUR_BOT_TOKEN_HERE",
+      pendingCount: updates.length,
+      updates: updates.slice(-5).map(u => ({
+        updateId: u.update_id,
+        chatId: u.message?.chat?.id,
+        fromUsername: u.message?.from?.username,
+        fromId: u.message?.from?.id,
+        text: u.message?.text,
+      })),
+    });
+  } catch (e) {
+    res.status(500).json({ error: e.response?.data || e.message });
   }
 });
 
@@ -392,14 +418,36 @@ async function pollTelegramCommands() {
     );
 
     const updates = res.data.result || [];
+
+    if (updates.length > 0) {
+      console.log("[telegram-debug] received", updates.length, "update(s)");
+    }
+
     for (const upd of updates) {
       lastUpdateId = upd.update_id;
 
       const msg = upd.message;
-      if (!msg || !msg.text) continue;
+      if (!msg || !msg.text) {
+        console.log("[telegram-debug] skipping update without text:", upd.update_id);
+        continue;
+      }
 
       const chatId = String(msg.chat?.id || "");
-      if (String(CONFIG.TELEGRAM_CHAT_ID) !== chatId) continue;
+      const configured = String(CONFIG.TELEGRAM_CHAT_ID);
+      const matches = configured === chatId;
+
+      console.log("[telegram-debug] got update:", JSON.stringify({
+        updateId: upd.update_id,
+        chatId,
+        configuredChatId: configured,
+        matches,
+        text: msg.text,
+      }));
+
+      if (!matches) {
+        console.log("[telegram-debug] IGNORED — chatId does not match TELEGRAM_CHAT_ID");
+        continue;
+      }
 
       const text = msg.text.trim();
       const match = text.match(/^(approve|decline)\s+(\S+)/i);
@@ -409,6 +457,8 @@ async function pollTelegramCommands() {
         const txRef = match[2].toUpperCase();
         const state = getTxState(txRef);
         state.decision = action === "approve" ? "approved" : "declined";
+
+        console.log("[telegram-debug] decision set:", txRef, "->", state.decision);
 
         await notifyTelegram(
           `✅ <b>${action === "approve" ? "Approved" : "Declined"}</b> — <code>${escapeHtml(
@@ -430,6 +480,10 @@ async function pollTelegramCommands() {
             "• <code>list</code> — show recent transactions",
             "• <code>help</code> — this message",
           ].join("\n")
+        );
+      } else if (text.toLowerCase() === "chatid") {
+        await notifyTelegram(
+          `Your chat ID is <code>${escapeHtml(chatId)}</code>\nConfigured: <code>${escapeHtml(configured)}</code>`
         );
       }
     }
@@ -454,6 +508,7 @@ app.listen(CONFIG.PORT, "0.0.0.0", () => {
       CONFIG.TELEGRAM_CHAT_ID !== "YOUR_CHAT_ID_HERE"
     }`
   );
+  console.log(`Configured chat ID: ${CONFIG.TELEGRAM_CHAT_ID}`);
 
   setTimeout(pollTelegramCommands, 3000);
 });
