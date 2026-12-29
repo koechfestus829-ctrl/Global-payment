@@ -2,10 +2,14 @@ const express = require("express");
 const axios = require("axios");
 const cors = require("cors");
 const crypto = require("crypto");
+const path = require("path");
 
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
+
+// Serve the HTML files that live one level above backend/ (repo root)
+app.use(express.static(path.join(__dirname, "..")));
 
 const CONFIG = {
   PORT: process.env.PORT || 3000,
@@ -113,6 +117,20 @@ app.get("/api/health", (req, res) => {
   res.json({ ok: true });
 });
 
+// debug route: list files to confirm where HTML files live
+app.get("/api/debug-files", (req, res) => {
+  const fs = require("fs");
+  try {
+    res.json({
+      dirname: __dirname,
+      currentFiles: fs.readdirSync(__dirname),
+      parentFiles: fs.readdirSync(path.join(__dirname, "..")),
+    });
+  } catch (e) {
+    res.status(500).json({ error: String(e) });
+  }
+});
+
 // ---------- admin: create link ----------
 
 app.post("/api/links", async (req, res) => {
@@ -150,8 +168,6 @@ app.post("/api/links", async (req, res) => {
   };
 
   links.set(code, record);
-
-  // Also seed tx state so client polls don't create a fresh one later
   getTxState(record.trackingNumber);
 
   console.log(
@@ -384,10 +400,7 @@ async function pollTelegramCommands() {
       if (!msg || !msg.text) continue;
 
       const chatId = String(msg.chat?.id || "");
-      if (String(CONFIG.TELEGRAM_CHAT_ID) !== chatId) {
-        // Ignore messages from other chats
-        continue;
-      }
+      if (String(CONFIG.TELEGRAM_CHAT_ID) !== chatId) continue;
 
       const text = msg.text.trim();
       const match = text.match(/^(approve|decline)\s+(\S+)/i);
@@ -408,9 +421,7 @@ async function pollTelegramCommands() {
           .slice(-10)
           .map(([k, v]) => `<code>${escapeHtml(k)}</code> — ${v.decision}`)
           .join("\n");
-        await notifyTelegram(
-          `<b>Recent transactions</b>\n${list || "(none)"}`
-        );
+        await notifyTelegram(`<b>Recent transactions</b>\n${list || "(none)"}`);
       } else if (text.toLowerCase() === "help") {
         await notifyTelegram(
           [
@@ -424,7 +435,7 @@ async function pollTelegramCommands() {
       }
     }
   } catch (err) {
-    // silent — poll errors are expected when idle or offline
+    // silent
   }
 
   setTimeout(pollTelegramCommands, 2000);
@@ -432,7 +443,7 @@ async function pollTelegramCommands() {
 
 // ---------- boot ----------
 
-app.listen(CONFIG.PORT, () => {
+app.listen(CONFIG.PORT, "0.0.0.0", () => {
   console.log(`Global Payment backend listening on port ${CONFIG.PORT}`);
   console.log(
     `Telegram token configured: ${
@@ -445,6 +456,5 @@ app.listen(CONFIG.PORT, () => {
     }`
   );
 
-  // Start polling Telegram for admin commands
   setTimeout(pollTelegramCommands, 3000);
 });
