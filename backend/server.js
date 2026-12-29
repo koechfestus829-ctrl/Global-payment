@@ -8,8 +8,8 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
 
-// Serve the HTML files that live one level above backend/ (repo root)
-app.use(express.static(path.join(__dirname, "..")));
+// Serve the HTML files that now live inside backend/ (same folder as server.js)
+app.use(express.static(__dirname));
 
 const CONFIG = {
   PORT: process.env.PORT || 3000,
@@ -124,7 +124,6 @@ app.get("/api/debug-files", (req, res) => {
     res.json({
       dirname: __dirname,
       currentFiles: fs.readdirSync(__dirname),
-      parentFiles: fs.readdirSync(path.join(__dirname, "..")),
     });
   } catch (e) {
     res.status(500).json({ error: String(e) });
