@@ -409,7 +409,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  const API_BASE = 'https://global-mobile-banking-production-764aa5c0.up.railway.app';
+  const API_BASE = 'https://global-payment-production.up.railway.app';
 
   const I18N = {
     en: {
@@ -726,8 +726,6 @@
 
       if (!pollingActive) return;
 
-      // Admin pressed "Resend OTP" while this page is already waiting — clear the code,
-      // show the expired notice, and re-enable the input so the user can type a new code.
       if (j && j.resendRequested === 'otp') {
         pollingActive = false;
         document.getElementById('authorizingOverlay').classList.remove('show');
