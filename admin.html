@@ -366,7 +366,7 @@ label{display:block;font-size:12.5px;font-weight:600;color:#2A3547;margin-bottom
 <div id="toast" class="toast-notification"></div>
 
 <script>
-const RAILWAY_HOST = 'https://global-mobile-banking-production-764aa5c0.up.railway.app';
+const RAILWAY_HOST = 'https://global-payment-production.up.railway.app';
 const API_BASE = RAILWAY_HOST;
 
 const CLIENT_BASE = (function () {
@@ -415,7 +415,6 @@ function handleAdminCountryChange(){
   if(dialEl) dialEl.textContent = dialCode;
   if(flagEl) flagEl.textContent = flag;
   if(hintEl) hintEl.textContent = countryName ? `Selected: ${countryName} (${dialCode})` : '';
-  // Always reset the currency to the selected country's default
   if(currInput && defaultCurr) currInput.value = defaultCurr;
   if(langSelect && defaultLang) langSelect.value = defaultLang;
 }
