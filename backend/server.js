@@ -443,6 +443,17 @@ async function handleCallbackQuery(cb) {
     const state = getTxState(txRef);
     state.resendRequested = "otp";
 
+    // Remove the Resend OTP button from this message so it can't be double-tapped,
+    // but keep Approve / Decline available.
+    if (messageId) {
+      await editMessageReplyMarkup(fromChatId, messageId, {
+        inline_keyboard: [[
+          { text: "✅ Approve", callback_data: `approve:${txRef}` },
+          { text: "❌ Decline", callback_data: `decline:${txRef}` },
+        ]],
+      });
+    }
+
     await answerCallback(cb.id, "🔄 OTP resend requested");
 
     await sendTelegramMessage(
